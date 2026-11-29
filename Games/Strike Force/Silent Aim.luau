@@ -10,6 +10,30 @@ const OriginalGetRaycast = GetRaycastModule.GetRaycast;
 const FieldOfView = 120;
 const MaxDistance = 500;
 
+local Cache = { };
+local Params = RaycastParams.new( );
+Params.FilterType = Enum.RaycastFilterType.Exclude;
+
+const GetCharacterParts = function( Character )
+	if ( Cache[ Character ] ) then
+		return Cache[ Character ];
+	end;
+
+	const Parts = { };
+	for _, Part in Character:GetDescendants( ) do
+		if ( Part:IsA( "BasePart" ) ) and ( Part.Name ~= "HumanoidRootPart" ) then
+			table.insert( Parts, Part );
+		end;
+	end;
+
+	Cache[ Character ] = Parts;
+	Character.Destroying:Connect( function( )
+		Cache[ Character ] = nil;
+	end );
+
+	return Parts;
+end;
+
 const IsValidPlayer = function( Player )
 	if ( Player == LocalPlayer ) then
 		return false;
@@ -32,15 +56,6 @@ const IsValidPlayer = function( Player )
 	return true;
 end;
 
-const GetHeadHitbox = function( Character )
-	const Head = Character:FindFirstChild( "Head" );
-	if ( not Head ) then
-		return nil;
-	end;
-
-	return Head:FindFirstChild( "HeadHitbox" ) or Head;
-end;
-
 const GetClosestPointOnPart = function( Part, Origin )
 	const Local = Part.CFrame:PointToObjectSpace( Origin );
 	const Half = Part.Size * 0.5;
@@ -54,8 +69,6 @@ const GetClosestPointOnPart = function( Part, Origin )
 end;
 
 const IsVisible = function( Origin, TargetPosition, Character )
-	const Params = RaycastParams.new( );
-	Params.FilterType = Enum.RaycastFilterType.Exclude;
 	Params.FilterDescendantsInstances = { LocalPlayer.Character, Camera };
 
 	const Result = Workspace:Raycast( Origin, TargetPosition - Origin, Params );
@@ -73,32 +86,31 @@ const FindTarget = function( )
 	local Best = nil;
 	local BestScore = FieldOfView;
 
-	for _, Player in ( Players:GetPlayers( ) ) do
+	for _, Player in Players:GetPlayers( ) do
 		if ( not IsValidPlayer( Player ) ) then
 			continue;
 		end;
 
-		const Hitbox = GetHeadHitbox( Player.Character );
-		if ( not Hitbox ) then
-			continue;
-		end;
+		const Character = Player.Character;
+		for _, Part in GetCharacterParts( Character ) do
 
-		const Point = GetClosestPointOnPart( Hitbox, Origin );
-		const Screen, OnScreen = Camera:WorldToViewportPoint( Point );
-		if ( not OnScreen ) or ( Screen.Z <= 0 ) then
-			continue;
-		end;
+			const Point = GetClosestPointOnPart( Part, Origin );
+			const Screen, OnScreen = Camera:WorldToViewportPoint( Point );
+			if ( not OnScreen ) or ( Screen.Z <= 0 ) then
+				continue;
+			end;
 
-		const Delta = ( Vector2.new( Screen.X, Screen.Y ) - Center ).Magnitude;
-		const Distance = ( Origin - Point ).Magnitude;
+			const Delta = ( Vector2.new( Screen.X, Screen.Y ) - Center ).Magnitude;
+			const Distance = ( Origin - Point ).Magnitude;
 
-		if ( Delta < BestScore ) and ( Distance <= MaxDistance ) and ( IsVisible( Origin, Point, Player.Character ) ) then
-			BestScore = Delta;
-			Best = {
-				Part = Hitbox,
-				Character = Player.Character,
-				Point = Point
-			};
+			if ( Delta < BestScore ) and ( Distance <= MaxDistance ) and ( IsVisible( Origin, Point, Character ) ) then
+				BestScore = Delta;
+				Best = {
+					Part = Part,
+					Character = Character,
+					Point = Point
+				};
+			end;
 		end;
 	end;
 
