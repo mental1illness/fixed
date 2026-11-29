@@ -10,6 +10,25 @@ const OriginalGetRaycast = GetRaycastModule.GetRaycast;
 const FieldOfView = 120;
 const MaxDistance = 500;
 
+const Hitboxes = {
+	Head = true,
+	HeadHitbox = true,
+	UpperTorso = true,
+	LowerTorso = true,
+	RightUpperArm = true,
+	RightLowerArm = true,
+	RightHand = true,
+	LeftUpperArm = true,
+	LeftLowerArm = true,
+	LeftHand = true,
+	RightUpperLeg = true,
+	RightLowerLeg = true,
+	RightFoot = true,
+	LeftUpperLeg = true,
+	LeftLowerLeg = true,
+	LeftFoot = true
+};
+
 local Cache = { };
 local Params = RaycastParams.new( );
 Params.FilterType = Enum.RaycastFilterType.Exclude;
@@ -21,7 +40,7 @@ const GetCharacterParts = function( Character )
 
 	const Parts = { };
 	for _, Part in Character:GetDescendants( ) do
-		if ( Part:IsA( "BasePart" ) ) and ( Part.Name ~= "HumanoidRootPart" ) then
+		if ( Part:IsA( "BasePart" ) ) and ( Hitboxes[ Part.Name ] ) then
 			table.insert( Parts, Part );
 		end;
 	end;
