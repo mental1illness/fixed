@@ -41,13 +41,39 @@ const GetHeadHitbox = function( Character )
 	return Head:FindFirstChild( "HeadHitbox" ) or Head;
 end;
 
+const GetClosestPointOnPart = function( Part, Origin )
+	const Local = Part.CFrame:PointToObjectSpace( Origin );
+	const Half = Part.Size * 0.5;
+	const Clamped = Vector3.new(
+		math.clamp( Local.X, -Half.X, Half.X ),
+		math.clamp( Local.Y, -Half.Y, Half.Y ),
+		math.clamp( Local.Z, -Half.Z, Half.Z )
+	);
+
+	return Part.CFrame:PointToWorldSpace( Clamped );
+end;
+
+const IsVisible = function( Origin, TargetPosition, Character )
+	const Params = RaycastParams.new( );
+	Params.FilterType = Enum.RaycastFilterType.Exclude;
+	Params.FilterDescendantsInstances = { LocalPlayer.Character, Camera };
+
+	const Result = Workspace:Raycast( Origin, TargetPosition - Origin, Params );
+	if ( not Result ) then
+		return true;
+	end;
+
+	return Result.Instance:IsDescendantOf( Character );
+end;
+
 const FindTarget = function( )
+	const Origin = Camera.CFrame.Position;
 	const Viewport = Camera.ViewportSize;
 	const Center = Vector2.new( Viewport.X / 2, Viewport.Y / 2 );
 	local Best = nil;
 	local BestScore = FieldOfView;
 
-	for _, Player in ipairs( Players:GetPlayers( ) ) do
+	for _, Player in ( Players:GetPlayers( ) ) do
 		if ( not IsValidPlayer( Player ) ) then
 			continue;
 		end;
@@ -57,19 +83,21 @@ const FindTarget = function( )
 			continue;
 		end;
 
-		const Screen, OnScreen = Camera:WorldToViewportPoint( Hitbox.Position );
+		const Point = GetClosestPointOnPart( Hitbox, Origin );
+		const Screen, OnScreen = Camera:WorldToViewportPoint( Point );
 		if ( not OnScreen ) or ( Screen.Z <= 0 ) then
 			continue;
 		end;
 
 		const Delta = ( Vector2.new( Screen.X, Screen.Y ) - Center ).Magnitude;
-		const Distance = ( Camera.CFrame.Position - Hitbox.Position ).Magnitude;
+		const Distance = ( Origin - Point ).Magnitude;
 
-		if ( Delta < BestScore ) and ( Distance <= MaxDistance ) then
+		if ( Delta < BestScore ) and ( Distance <= MaxDistance ) and ( IsVisible( Origin, Point, Player.Character ) ) then
 			BestScore = Delta;
 			Best = {
 				Part = Hitbox,
-				Character = Player.Character
+				Character = Player.Character,
+				Point = Point
 			};
 		end;
 	end;
@@ -84,14 +112,15 @@ GetRaycastModule.GetRaycast = function( EquipmentData, RunsInARow, FireMode, ...
 	if ( Target ) and ( Result ) and ( Result[ 1 ] ) then
 		const Origin = Camera.CFrame.Position;
 		const Part = Target.Part;
-		const Direction = Part.Position - Origin;
+		const Point = Target.Point;
+		const Direction = Point - Origin;
 
 		Result[ 1 ] = {
 			{
 				PelletIndex = 1,
 				Instance = Part,
-				Position = Part.Position,
-				Normal = ( Origin - Part.Position ).Unit,
+				Position = Point,
+				Normal = ( Origin - Point ).Unit,
 				Origin = Origin,
 				Distance = Direction.Magnitude,
 				Material = Enum.Material.Plastic,
